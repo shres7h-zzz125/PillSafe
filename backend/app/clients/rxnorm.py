@@ -13,6 +13,9 @@ from app.core.safety import RXNORM_ATTRIBUTION_NOTE, build_source_attribution
 class RxNormClientError(Exception):
     """Raised when RxNorm API requests fail or return invalid responses."""
 
+class RxNormNotFoundError(RxNormClientError):
+    """Raised when a medicine is not found in RxNorm."""
+
 
 class RxNormClient:
     """Async client for NLM RxNav REST API with SQLite TTL caching."""
@@ -48,15 +51,29 @@ class RxNormClient:
                 transport=self.transport,
             ) as client:
                 response = await client.get(url, params=params)
+
+                if response.status_code == 404:
+                    raise RxNormNotFoundError(
+                        f"RxNorm resource not found: {path}"
+                    )
+
                 if response.status_code == 429:
-                    raise RxNormClientError("RxNorm API rate limit exceeded (HTTP 429).")
+                    raise RxNormClientError(
+                        "RxNorm API rate limit exceeded (HTTP 429)."
+                    )
+
                 response.raise_for_status()
                 payload = response.json()
-        except httpx.HTTPError as exc:
-            raise RxNormClientError(f"RxNorm request failed: {exc}") from exc
-        except ValueError as exc:
-            raise RxNormClientError(f"Invalid JSON from RxNorm: {exc}") from exc
 
+        except httpx.HTTPError as exc:
+            raise RxNormClientError(
+                f"RxNorm request failed: {exc}"
+            ) from exc
+        except ValueError as exc:
+            raise RxNormClientError(
+                f"Invalid JSON from RxNorm: {exc}"
+            ) from exc
+        
         self.cache.set_cached(
             cache_key,
             source=self.SOURCE_NAME,

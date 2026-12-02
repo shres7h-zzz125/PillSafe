@@ -6,7 +6,7 @@ from typing import Any
 
 from app.clients.cdci import NRCeSCDCIClient
 from app.clients.openfda import OpenFDAClient, OpenFDAClientError
-from app.clients.rxnorm import RxNormClient, RxNormClientError
+from app.clients.rxnorm import RxNormClient, RxNormClientError, RxNormNotFoundError
 from app.core.safety import MEDICAL_DISCLAIMER
 
 
@@ -96,6 +96,9 @@ class MedicineDetailService:
             ver = await self.rxnorm.get_version()
             raw_ings = await self.rxnorm.get_ingredients(rxcui)
             all_props = await self.rxnorm.get_all_properties(rxcui)
+
+        except RxNormNotFoundError as exc:
+            raise LookupError(str(exc)) from exc
         except RxNormClientError as exc:
             raise RuntimeError(f"Failed to query RxNorm for RxCUI '{rxcui}': {exc}") from exc
 
